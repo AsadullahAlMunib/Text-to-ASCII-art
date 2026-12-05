@@ -216,30 +216,30 @@ jobs:
           warn_on_root = 1
           EOF
 
-      - name: Cache Buildozer global directory
-        uses: actions/cache@v4
-        with:
-          path: .buildozer_global
-          key: buildozer-global-${{ hashFiles('buildozer.spec') }}
-
       - name: Cache Buildozer directory
         uses: actions/cache@v4
         with:
-          path: .buildozer
-          key: buildozer-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          path: |
+            .buildozer
+            ~/.buildozer
+          key: buildozer-docker-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
-      - name: Build Debug APK with Buildozer
-        id: buildozer
-        uses: ArtemSBulgakov/buildozer-action@v1
-        with:
-          command: buildozer android debug
-          buildozer_version: master
+      - name: Build Debug APK using Official Kivy Buildozer Image
+        run: |
+          mkdir -p "$HOME/.buildozer"
+          docker run --rm \
+            -v "$HOME/.buildozer:/home/user/.buildozer" \
+            -v "$PWD:/home/user/hostcwd" \
+            ghcr.io/kivy/buildozer:latest \
+            -v android debug
+          sudo chown -R "$(id -u):$(id -g)" bin .buildozer "$HOME/.buildozer" || true
 
       - name: Replace APK in "Android apk download" folder
         run: |
           mkdir -p "Android apk download"
           rm -f "Android apk download"/*.apk
-          cp -f "${{ steps.buildozer.outputs.filename }}" "Android apk download/Text-to-ASCII-Art.apk"
+          APK_FILE=$(ls -t bin/*.apk | head -n 1)
+          cp -f "$APK_FILE" "Android apk download/Text-to-ASCII-Art.apk"
           rm -f main.py ascii_engine.py buildozer.spec icon.png
 
       - name: Commit and push APK to repository
