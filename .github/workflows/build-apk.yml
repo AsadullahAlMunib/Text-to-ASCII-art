@@ -226,17 +226,17 @@ jobs:
           path: |
             .buildozer
             ~/.buildozer
-          key: buildozer-docker-v2-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-docker-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Pre-install stable Android build-tools (34.0.0)
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
-          if [ -x "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager" ]; then
-            (yes || true) | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager \
-              --sdk_root="$SDK_DIR" \
-              "platform-tools" "build-tools;34.0.0" "platforms;android-33"
-          fi
+          rm -rf "$SDK_DIR/tools"
+          cp -r /usr/local/lib/android/sdk/cmdline-tools/latest "$SDK_DIR/tools"
+          (yes || true) | "$SDK_DIR/tools/bin/sdkmanager" \
+            --sdk_root="$SDK_DIR" \
+            "platform-tools" "build-tools;34.0.0" "platforms;android-33"
           chmod -R a+rwX "$HOME/.buildozer"
 
       - name: Build Debug APK using Official Kivy Buildozer Image
