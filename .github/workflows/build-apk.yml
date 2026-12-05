@@ -229,6 +229,7 @@ jobs:
           android.minapi = 21
           android.ndk = 25b
           android.archs = arm64-v8a,armeabi-v7a
+          android.skip_update = True
           android.accept_sdk_license = True
 
           [buildozer]
@@ -242,14 +243,15 @@ jobs:
           path: |
             .buildozer
             ~/.buildozer
-          key: buildozer-v2-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
       - name: Pre-install stable Android build-tools (34.0.0)
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
-          if [ -x "/usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager" ]; then
-            (yes || true) | /usr/local/lib/android/sdk/cmdline-tools/latest/bin/sdkmanager \
+          ln -sfn /usr/local/lib/android/sdk/cmdline-tools/latest "$SDK_DIR/tools"
+          if [ -x "$SDK_DIR/tools/bin/sdkmanager" ]; then
+            (yes || true) | "$SDK_DIR/tools/bin/sdkmanager" \
               --sdk_root="$SDK_DIR" \
               "platform-tools" "build-tools;34.0.0" "platforms;android-33"
           fi
