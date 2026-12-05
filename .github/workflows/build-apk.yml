@@ -208,9 +208,10 @@ jobs:
           icon.filename = %(source.dir)s/icon.png
           orientation = portrait
           fullscreen = 0
-          android.api = 33
+          p4a.branch = develop
+          android.api = 36
           android.minapi = 21
-          android.ndk = 25b
+          android.ndk = 29
           android.archs = arm64-v8a,armeabi-v7a
           android.skip_update = True
           android.accept_sdk_license = True
@@ -226,9 +227,9 @@ jobs:
           path: |
             .buildozer
             ~/.buildozer
-          key: buildozer-docker-v3-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
+          key: buildozer-docker-v4-${{ runner.os }}-${{ hashFiles('buildozer.spec') }}
 
-      - name: Pre-install stable Android build-tools (34.0.0)
+      - name: Pre-install stable Android build-tools (35.0.0)
         run: |
           SDK_DIR="$HOME/.buildozer/android/platform/android-sdk"
           mkdir -p "$SDK_DIR"
@@ -236,17 +237,29 @@ jobs:
           cp -r /usr/local/lib/android/sdk/cmdline-tools/latest "$SDK_DIR/tools"
           (yes || true) | "$SDK_DIR/tools/bin/sdkmanager" \
             --sdk_root="$SDK_DIR" \
-            "platform-tools" "build-tools;34.0.0" "platforms;android-33"
+            "platform-tools" "build-tools;35.0.0" "platforms;android-36"
           chmod -R a+rwX "$HOME/.buildozer"
 
       - name: Build Debug APK using Official Kivy Buildozer Image
         run: |
+          set -o pipefail
+          mkdir -p "$HOME/.buildozer"
           docker run --rm \
             -v "$HOME/.buildozer:/home/user/.buildozer" \
             -v "$PWD:/home/user/hostcwd" \
             ghcr.io/kivy/buildozer:latest \
-            -v android debug
+            -v android debug 2>&1 | tee build.log
           sudo chown -R "$(id -u):$(id -g)" bin .buildozer "$HOME/.buildozer" || true
+
+      - name: Show tail of build log on failure
+        if: failure()
+        run: |
+          if [ -f build.log ]; then
+            echo '### Last 60 lines of build.log' >> "$GITHUB_STEP_SUMMARY"
+            echo '```text' >> "$GITHUB_STEP_SUMMARY"
+            tail -n 60 build.log >> "$GITHUB_STEP_SUMMARY"
+            echo '```' >> "$GITHUB_STEP_SUMMARY"
+          fi
 
       - name: Replace APK in "Android apk download" folder
         run: |
@@ -254,7 +267,7 @@ jobs:
           rm -f "Android apk download"/*.apk
           APK_FILE=$(ls -t bin/*.apk | head -n 1)
           cp -f "$APK_FILE" "Android apk download/Text-to-ASCII-Art.apk"
-          rm -f main.py ascii_engine.py buildozer.spec icon.png
+          rm -f main.py ascii_engine.py buildozer.spec icon.png build.log
 
       - name: Commit and push APK to repository
         run: |
